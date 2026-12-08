@@ -1399,6 +1399,7 @@ def test_output_device_change_watcher_fires_on_change() -> None:
         get_device=fake_get_device,
         on_change=on_change,
         stop_event=stop,
+        flap_grace_s=0.0,
     )
     assert fired.wait(2.0), "watcher did not fire on a sustained device change"
     assert seen["device"] == 2
@@ -1494,6 +1495,7 @@ def test_output_device_change_watcher_requires_consecutive_polls() -> None:
         on_change=lambda _dev: fired.set(),
         stop_event=stop,
         sustained_polls=3,
+        flap_grace_s=0.0,
     )
     assert fired.wait(2.0), "watcher did not fire after 3 consecutive differing polls"
     stop.set()
@@ -1510,3 +1512,107 @@ def test_output_device_change_watcher_rejects_invalid_sustained_polls() -> None:
             stop_event=threading.Event(),
             sustained_polls=0,
         )
+
+
+def test_output_device_change_watcher_rejects_negative_flap_grace() -> None:
+    """A negative flap grace is a programming error, not a silent default."""
+    with pytest.raises(ValueError, match="flap_grace_s must be >= 0"):
+        start_output_device_change_watcher(
+            poll_interval_s=0.01,
+            get_device=lambda: 1,
+            on_change=lambda _dev: None,
+            stop_event=threading.Event(),
+            flap_grace_s=-1.0,
+        )
+
+
+def test_output_device_change_watcher_ignores_change_that_reverts_inside_grace(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A device that leaves and returns inside the flap grace does not restart the process.
+
+    This is the observed production pattern (2026-12-08): the Audeze Maxwell USB
+    dongle dropped to the built-in speakers and returned ~32s later, so a plain
+    sustain debounce restarted the process on the way out and again on the way
+    back — dropping every connected MCP client twice.
+    """
+    devices = [1, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1]
+    idx = {"i": 0}
+
+    def fake_get_device() -> int | None:
+        i = idx["i"]
+        idx["i"] = min(i + 1, len(devices) - 1)
+        return devices[i]
+
+    fired = threading.Event()
+    stop = threading.Event()
+    thread = start_output_device_change_watcher(
+        poll_interval_s=0.01,
+        get_device=fake_get_device,
+        on_change=lambda _dev: fired.set(),
+        stop_event=stop,
+        flap_grace_s=5.0,
+    )
+    assert not fired.wait(0.5), "watcher restarted the process for a device that reverted"
+    stop.set()
+    thread.join(timeout=1.0)
+    assert "returned to 1 inside the 5s flap grace; not restarting" in capsys.readouterr().err
+
+
+def test_output_device_change_watcher_fires_after_grace_when_change_persists() -> None:
+    """A change still in place when the flap grace closes does restart the process."""
+    devices = [1, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    idx = {"i": 0}
+
+    def fake_get_device() -> int | None:
+        i = idx["i"]
+        idx["i"] = min(i + 1, len(devices) - 1)
+        return devices[i]
+
+    fired = threading.Event()
+    stop = threading.Event()
+    thread = start_output_device_change_watcher(
+        poll_interval_s=0.01,
+        get_device=fake_get_device,
+        on_change=lambda _dev: fired.set(),
+        stop_event=stop,
+        flap_grace_s=0.05,
+    )
+    assert fired.wait(2.0), "watcher did not fire after the flap grace closed"
+    stop.set()
+    thread.join(timeout=1.0)
+
+
+def test_output_device_change_watcher_grace_restarts_candidate_on_further_change() -> None:
+    """A second device inside the grace restarts the grace for the new device.
+
+    Without this, a flapping pair could keep one candidate's deadline alive and
+    restart the process for a device that is no longer the default.
+    """
+    devices = [1, 2, 2, 2, 3, 3, 3, 3, 3, 3]
+    idx = {"i": 0}
+
+    def fake_get_device() -> int | None:
+        i = idx["i"]
+        idx["i"] = min(i + 1, len(devices) - 1)
+        return devices[i]
+
+    fired = threading.Event()
+    seen: dict[str, int] = {}
+
+    def on_change(new_device: int) -> None:
+        seen["device"] = new_device
+        fired.set()
+
+    stop = threading.Event()
+    thread = start_output_device_change_watcher(
+        poll_interval_s=0.01,
+        get_device=fake_get_device,
+        on_change=on_change,
+        stop_event=stop,
+        flap_grace_s=0.05,
+    )
+    assert fired.wait(2.0), "watcher did not fire for the device that persisted"
+    assert seen["device"] == 3
+    stop.set()
+    thread.join(timeout=1.0)
