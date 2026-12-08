@@ -1526,7 +1526,9 @@ def test_output_device_change_watcher_rejects_negative_flap_grace() -> None:
         )
 
 
-def test_output_device_change_watcher_ignores_change_that_reverts_inside_grace() -> None:
+def test_output_device_change_watcher_ignores_change_that_reverts_inside_grace(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     """A device that leaves and returns inside the flap grace does not restart the process.
 
     This is the observed production pattern (2026-12-08): the Audeze Maxwell USB
@@ -1554,6 +1556,7 @@ def test_output_device_change_watcher_ignores_change_that_reverts_inside_grace()
     assert not fired.wait(0.5), "watcher restarted the process for a device that reverted"
     stop.set()
     thread.join(timeout=1.0)
+    assert "returned to 1 inside the 5s flap grace; not restarting" in capsys.readouterr().err
 
 
 def test_output_device_change_watcher_fires_after_grace_when_change_persists() -> None:
