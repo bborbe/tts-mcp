@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.28.1
 
 - fix: the default-output-device watcher holds its process restart for 60s (`flap_grace_s`) after a sustained device switch and cancels it when the device reverts to the boot device inside that window. A sustain debounce alone still restarted the process twice for a device that left and returned — measured 2026-12-08, the Audeze Maxwell USB dongle dropped to the built-in speakers and returned ~32s later, producing two process starts 30s apart (`171 -> 105`, then `104 -> 204`) — and every restart drops every connected MCP client, so the operator saw all sessions lose the server. A new device that is still the default when the window closes restarts exactly as before; the cost is that a genuine switch keeps the old HAL binding for up to 60s.
 
