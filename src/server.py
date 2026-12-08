@@ -2366,11 +2366,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
 
     # Restart the process on a default-output-device switch rather than doing an
     # in-process PortAudio re-init (which degrades the CoreAudio HAL — see AudioPlayer).
+    # The flap grace holds the restart back until the new device has stayed the default
+    # for 60s, so a device that drops and returns (the Audeze USB dongle, observed
+    # 2026-12-08) does not restart the process — and drop every MCP client — twice.
     start_output_device_change_watcher(
         poll_interval_s=2.0,
         get_device=default_output_device_id,
         on_change=restart_process_on_device_change,
         stop_event=threading.Event(),
+        sustained_polls=3,
+        flap_grace_s=60.0,
     )
 
     # The MCP session manager runs only after the model load above has
