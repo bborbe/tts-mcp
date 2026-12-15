@@ -76,11 +76,26 @@ duck-helper-install: duck-helper
 
 HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.github.bborbe.tts-mcp.duck.plist
 
+LEGACY_LAUNCHD_LABELS := com.bborbe.tts-mcp com.bborbe.tts-mcp.duck
+
+.PHONY: launchd-migrate-legacy
+# Boot out and delete the pre-rename com.bborbe.* jobs and plists so a machine
+# that already had them does not run the old and new agents side by side.
+launchd-migrate-legacy:
+	@for label in $(LEGACY_LAUNCHD_LABELS); do \
+		plist="$(HOME)/Library/LaunchAgents/$$label.plist"; \
+		if launchctl print gui/$$(id -u)/$$label >/dev/null 2>&1; then \
+			launchctl bootout gui/$$(id -u)/$$label; \
+			$(MAKE) launchd-wait-gone LAUNCHD_LABEL=$$label; \
+		fi; \
+		rm -f "$$plist"; \
+	done
+
 .PHONY: duck-helper-agent
 # Install and (re)start the launchd agent that keeps the helper running.
 # launchd, not the TTS server, must start it: a child inherits the server's TCC
 # identity and the tap would return silence.
-duck-helper-agent: duck-helper-install
+duck-helper-agent: duck-helper-install launchd-migrate-legacy
 	mkdir -p "$(HOME)/Library/Logs/tts-mcp" "$(HOME)/Library/Application Support/tts-mcp"
 	sed 's#__HOME__#$(HOME)#g' helper/com.github.bborbe.tts-mcp.duck.plist > "$(HELPER_AGENT)"
 	# Boot out only when loaded, so a failure here is a real failure and the
@@ -100,7 +115,7 @@ LAUNCHD_PLIST ?= $(HOME)/Library/LaunchAgents/$(LAUNCHD_LABEL).plist
 # hand-installed server plist and reload it. Idempotent; touches only these keys, and reloads only when the plist changed.
 # launchd's 10 s default lets a crashing job relaunch ~6x/min forever; a crash
 # loop like that preceded the 2026-10-17 kernel panic.
-launchd-baseline:
+launchd-baseline: launchd-migrate-legacy
 	@test -f "$(LAUNCHD_PLIST)" || { echo "plist not installed: $(LAUNCHD_PLIST)" >&2; exit 1; }
 	@shasum "$(LAUNCHD_PLIST)" > "$(LAUNCHD_PLIST).sha.tmp"
 	/usr/libexec/PlistBuddy -c 'Set :ThrottleInterval 30' "$(LAUNCHD_PLIST)" 2>/dev/null \
