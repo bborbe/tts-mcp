@@ -74,7 +74,41 @@ duck-helper-install: duck-helper
 	@echo "installed $(HELPER_HOME)"
 	@echo "first run asks for audio-capture permission; allow it"
 
-HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.duck.plist
+HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.github.bborbe.tts-mcp.duck.plist
+
+.PHONY: launchd-migrate-legacy
+# Boot out and delete the pre-rename com.bborbe.* jobs and plists so a machine
+# that already had them does not run the old and new agents side by side. The
+# server plist is hand-installed, so when the new plist is missing the legacy
+# one is moved to the new path and Label instead of deleted. The legacy server
+# plist is removed only once the new plist exists, and the new server label is
+# bootstrapped when the legacy job was stopped so the server does not stay down.
+# The duck plist is only removed once the new duck plist exists. Failures are
+# not swallowed.
+launchd-migrate-legacy:
+	@set -e; \
+	legacy="$(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.plist"; \
+	if [ ! -f "$(LAUNCHD_PLIST)" ] && [ -f "$$legacy" ]; then \
+		mv "$$legacy" "$(LAUNCHD_PLIST)"; \
+		/usr/libexec/PlistBuddy -c 'Set :Label $(LAUNCHD_LABEL)' "$(LAUNCHD_PLIST)"; \
+	fi; \
+	migrated=0; \
+	if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp >/dev/null 2>&1; then \
+		launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp; \
+		$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.bborbe.tts-mcp; \
+		migrated=1; \
+	fi; \
+	if [ -f "$(LAUNCHD_PLIST)" ]; then rm -f "$$legacy"; fi; \
+	if [ "$$migrated" = 1 ] && [ -f "$(LAUNCHD_PLIST)" ] && ! launchctl print gui/$$(id -u)/$(LAUNCHD_LABEL) >/dev/null 2>&1; then \
+		launchctl bootstrap gui/$$(id -u) "$(LAUNCHD_PLIST)"; \
+	fi; \
+	if [ -f "$(HELPER_AGENT)" ]; then \
+		if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
+			launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp.duck; \
+			$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.bborbe.tts-mcp.duck; \
+		fi; \
+		rm -f "$(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.duck.plist"; \
+	fi
 
 .PHONY: duck-helper-agent
 # Install and (re)start the launchd agent that keeps the helper running.
@@ -82,17 +116,18 @@ HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.duck.plist
 # identity and the tap would return silence.
 duck-helper-agent: duck-helper-install
 	mkdir -p "$(HOME)/Library/Logs/tts-mcp" "$(HOME)/Library/Application Support/tts-mcp"
-	sed 's#__HOME__#$(HOME)#g' helper/com.bborbe.tts-mcp.duck.plist > "$(HELPER_AGENT)"
+	sed 's#__HOME__#$(HOME)#g' helper/com.github.bborbe.tts-mcp.duck.plist > "$(HELPER_AGENT)"
+	$(MAKE) launchd-migrate-legacy
 	# Boot out only when loaded, so a failure here is a real failure and the
 	# bootstrap below never reports a misleading "already loaded".
-	if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
-		launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp.duck; \
+	if launchctl print gui/$$(id -u)/com.github.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
+		launchctl bootout gui/$$(id -u)/com.github.bborbe.tts-mcp.duck; \
 	fi
-	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.bborbe.tts-mcp.duck
+	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.github.bborbe.tts-mcp.duck
 	launchctl bootstrap gui/$$(id -u) "$(HELPER_AGENT)"
-	@echo "loaded com.bborbe.tts-mcp.duck (log: ~/Library/Logs/tts-mcp/duck.log)"
+	@echo "loaded com.github.bborbe.tts-mcp.duck (log: ~/Library/Logs/tts-mcp/duck.log)"
 
-LAUNCHD_LABEL ?= com.bborbe.tts-mcp
+LAUNCHD_LABEL ?= com.github.bborbe.tts-mcp
 LAUNCHD_PLIST ?= $(HOME)/Library/LaunchAgents/$(LAUNCHD_LABEL).plist
 
 .PHONY: launchd-baseline
@@ -101,6 +136,7 @@ LAUNCHD_PLIST ?= $(HOME)/Library/LaunchAgents/$(LAUNCHD_LABEL).plist
 # launchd's 10 s default lets a crashing job relaunch ~6x/min forever; a crash
 # loop like that preceded the 2026-10-17 kernel panic.
 launchd-baseline:
+	$(MAKE) launchd-migrate-legacy
 	@test -f "$(LAUNCHD_PLIST)" || { echo "plist not installed: $(LAUNCHD_PLIST)" >&2; exit 1; }
 	@shasum "$(LAUNCHD_PLIST)" > "$(LAUNCHD_PLIST).sha.tmp"
 	/usr/libexec/PlistBuddy -c 'Set :ThrottleInterval 30' "$(LAUNCHD_PLIST)" 2>/dev/null \
@@ -123,13 +159,13 @@ launchd-wait-gone:
 .PHONY: duck-helper-agent-remove
 # Stop the launchd agent and remove it, the plist and the installed helper
 duck-helper-agent-remove:
-	if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
-		launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp.duck; \
+	if launchctl print gui/$$(id -u)/com.github.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
+		launchctl bootout gui/$$(id -u)/com.github.bborbe.tts-mcp.duck; \
 	fi
-	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.bborbe.tts-mcp.duck
+	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.github.bborbe.tts-mcp.duck
 	rm -f "$(HELPER_AGENT)"
 	rm -rf "$(HELPER_HOME)"
-	@echo "removed com.bborbe.tts-mcp.duck and $(HELPER_HOME)"
+	@echo "removed com.github.bborbe.tts-mcp.duck and $(HELPER_HOME)"
 
 .PHONY: clean-local
 # Clean build artifacts (local)

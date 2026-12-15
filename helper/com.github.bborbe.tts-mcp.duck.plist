@@ -7,7 +7,7 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.bborbe.tts-mcp.duck</string>
+    <string>com.github.bborbe.tts-mcp.duck</string>
 
     <key>ProgramArguments</key>
     <array>
