@@ -364,7 +364,7 @@ code-signed app started by launchd: a tap needs the macOS audio-capture permissi
 bundle, and a process spawned by the server would inherit the server's identity and get silence.
 
 ```bash
-make duck-helper-agent          # build, install ~/Applications/TTSDuck.app, load launchd agent com.bborbe.tts-mcp.duck
+make duck-helper-agent          # build, install ~/Applications/TTSDuck.app, load launchd agent com.github.bborbe.tts-mcp.duck
 make duck-helper-agent-remove   # stop and remove both
 ```
 

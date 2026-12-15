@@ -74,7 +74,7 @@ duck-helper-install: duck-helper
 	@echo "installed $(HELPER_HOME)"
 	@echo "first run asks for audio-capture permission; allow it"
 
-HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.duck.plist
+HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.github.bborbe.tts-mcp.duck.plist
 
 .PHONY: duck-helper-agent
 # Install and (re)start the launchd agent that keeps the helper running.
@@ -82,17 +82,17 @@ HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.duck.plist
 # identity and the tap would return silence.
 duck-helper-agent: duck-helper-install
 	mkdir -p "$(HOME)/Library/Logs/tts-mcp" "$(HOME)/Library/Application Support/tts-mcp"
-	sed 's#__HOME__#$(HOME)#g' helper/com.bborbe.tts-mcp.duck.plist > "$(HELPER_AGENT)"
+	sed 's#__HOME__#$(HOME)#g' helper/com.github.bborbe.tts-mcp.duck.plist > "$(HELPER_AGENT)"
 	# Boot out only when loaded, so a failure here is a real failure and the
 	# bootstrap below never reports a misleading "already loaded".
-	if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
-		launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp.duck; \
+	if launchctl print gui/$$(id -u)/com.github.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
+		launchctl bootout gui/$$(id -u)/com.github.bborbe.tts-mcp.duck; \
 	fi
-	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.bborbe.tts-mcp.duck
+	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.github.bborbe.tts-mcp.duck
 	launchctl bootstrap gui/$$(id -u) "$(HELPER_AGENT)"
-	@echo "loaded com.bborbe.tts-mcp.duck (log: ~/Library/Logs/tts-mcp/duck.log)"
+	@echo "loaded com.github.bborbe.tts-mcp.duck (log: ~/Library/Logs/tts-mcp/duck.log)"
 
-LAUNCHD_LABEL ?= com.bborbe.tts-mcp
+LAUNCHD_LABEL ?= com.github.bborbe.tts-mcp
 LAUNCHD_PLIST ?= $(HOME)/Library/LaunchAgents/$(LAUNCHD_LABEL).plist
 
 .PHONY: launchd-baseline
@@ -123,13 +123,13 @@ launchd-wait-gone:
 .PHONY: duck-helper-agent-remove
 # Stop the launchd agent and remove it, the plist and the installed helper
 duck-helper-agent-remove:
-	if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
-		launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp.duck; \
+	if launchctl print gui/$$(id -u)/com.github.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
+		launchctl bootout gui/$$(id -u)/com.github.bborbe.tts-mcp.duck; \
 	fi
-	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.bborbe.tts-mcp.duck
+	$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.github.bborbe.tts-mcp.duck
 	rm -f "$(HELPER_AGENT)"
 	rm -rf "$(HELPER_HOME)"
-	@echo "removed com.bborbe.tts-mcp.duck and $(HELPER_HOME)"
+	@echo "removed com.github.bborbe.tts-mcp.duck and $(HELPER_HOME)"
 
 .PHONY: clean-local
 # Clean build artifacts (local)
