@@ -80,19 +80,28 @@ HELPER_AGENT := $(HOME)/Library/LaunchAgents/com.github.bborbe.tts-mcp.duck.plis
 # Boot out and delete the pre-rename com.bborbe.* jobs and plists so a machine
 # that already had them does not run the old and new agents side by side. The
 # server plist is hand-installed, so when the new plist is missing the legacy
-# one is moved to the new path and Label instead of deleted. The duck plist is
-# only removed once the new duck plist exists. Failures are not swallowed.
+# one is moved to the new path and Label instead of deleted. The legacy server
+# plist is removed only once the new plist exists, and the new server label is
+# bootstrapped when the legacy job was stopped so the server does not stay down.
+# The duck plist is only removed once the new duck plist exists. Failures are
+# not swallowed.
 launchd-migrate-legacy:
 	@set -e; \
-	if [ ! -f "$(LAUNCHD_PLIST)" ] && [ -f "$(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.plist" ]; then \
-		mv "$(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.plist" "$(LAUNCHD_PLIST)"; \
+	legacy="$(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.plist"; \
+	if [ ! -f "$(LAUNCHD_PLIST)" ] && [ -f "$$legacy" ]; then \
+		mv "$$legacy" "$(LAUNCHD_PLIST)"; \
 		/usr/libexec/PlistBuddy -c 'Set :Label $(LAUNCHD_LABEL)' "$(LAUNCHD_PLIST)"; \
 	fi; \
+	migrated=0; \
 	if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp >/dev/null 2>&1; then \
 		launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp; \
 		$(MAKE) launchd-wait-gone LAUNCHD_LABEL=com.bborbe.tts-mcp; \
+		migrated=1; \
 	fi; \
-	rm -f "$(HOME)/Library/LaunchAgents/com.bborbe.tts-mcp.plist"; \
+	if [ -f "$(LAUNCHD_PLIST)" ]; then rm -f "$$legacy"; fi; \
+	if [ "$$migrated" = 1 ] && [ -f "$(LAUNCHD_PLIST)" ] && ! launchctl print gui/$$(id -u)/$(LAUNCHD_LABEL) >/dev/null 2>&1; then \
+		launchctl bootstrap gui/$$(id -u) "$(LAUNCHD_PLIST)"; \
+	fi; \
 	if [ -f "$(HELPER_AGENT)" ]; then \
 		if launchctl print gui/$$(id -u)/com.bborbe.tts-mcp.duck >/dev/null 2>&1; then \
 			launchctl bootout gui/$$(id -u)/com.bborbe.tts-mcp.duck; \
