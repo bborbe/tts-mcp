@@ -103,5 +103,5 @@ The spoken line is a courtesy signal, **not** a selftest — no confirmation gat
 
 - `mcp__tts__say` bound in this session. If it errors `No such tool available`, the binding is gone and a session restart is the only fix — see `/tts-mcp:restart`.
 - `~/.claude/hooks/voice-mode.py` registered under `UserPromptSubmit` in `~/.claude/settings.json`. That registration is what makes the mode persist; without it a command still speaks this turn, but the mode will not survive to the next.
-- Server reachable — launchd `com.github.bborbe.tts-mcp`, HTTP `127.0.0.1:12000`.
+- Server reachable — launchd `com.github.bborbe.tts` (from [bborbe/tts](https://github.com/bborbe/tts)), HTTP `127.0.0.1:12000`.
 - A writable `~/.claude/state/voice/`.
