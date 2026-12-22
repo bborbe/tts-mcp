@@ -2,7 +2,7 @@
 description: Restart the TTS server after audio goes silent — but only after ruling out the two cases a restart cannot fix.
 ---
 
-Use when audio silently stops — most often after a device switch (AirPods connect, headphones unplug). The server is a launchd-supervised FastAPI process (`com.github.bborbe.tts-mcp`) that binds the default output device at init; a switch orphans it.
+Use when audio silently stops — most often after a device switch (AirPods connect, headphones unplug). The server is a launchd-supervised process (`com.github.bborbe.tts`, from [bborbe/tts](https://github.com/bborbe/tts)) that binds the default output device at init; a switch orphans it.
 
 ## First: which of the three cases is this?
 
@@ -22,7 +22,7 @@ A dropped binding does not heal on `launchctl kickstart` — the server respawns
 
 ## Restart steps (stale-device case only)
 
-1. `launchctl kickstart -k gui/$(id -u)/com.github.bborbe.tts-mcp` (KeepAlive respawns a fresh process against the current default device).
+1. `launchctl kickstart -k gui/$(id -u)/com.github.bborbe.tts` (KeepAlive respawns a fresh process against the current default device).
 2. Poll health until ready — `curl -s http://127.0.0.1:12000/health`. `/health` returns `ok` *before* the model is loaded, so also allow the first `say` to lag. Model reload is ~1-3s on `engine: qwen3`, ~15-20s on `engine: voxtral`.
 3. Verify: run `/tts-mcp:selfcheck`.
 4. If still silent after restart, it is not the device binding — re-read the table above, then follow the troubleshooting in `/tts-mcp:selfcheck` (server unreachable / stuck queue / synth error).

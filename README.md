@@ -1,5 +1,10 @@
 # mistral-text-to-spech
 
+> [!IMPORTANT]
+> **Retired.** This server is superseded by **[bborbe/tts](https://github.com/bborbe/tts)**, an independent implementation in Rust with the same REST and MCP interface for Qwen3-TTS. The server code here gets no more features or fixes. Voxtral is available only here.
+>
+> The Claude Code plugin (`/tts-mcp:on`, `/tts-mcp:off`, …) still lives in this repository and works with the new server.
+
 ![Made with AI](https://img.shields.io/badge/Made%20with-AI-333333?labelColor=f00) ![Verified by Humans](https://img.shields.io/badge/Verified%20by-Humans-333333?labelColor=brightgreen)
 
 Local text-to-speech on Apple Silicon via MLX, with real-time streaming playback. Two model families are supported and selected by config: Mistral's **Voxtral 4B** and **Qwen3-TTS CustomVoice**. Offers both an interactive CLI and a FastAPI server with an MCP bridge for AI agent integration.
