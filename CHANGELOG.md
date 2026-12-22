@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## v0.28.2
 
 - docs: mark the server as retired in the README. [bborbe/tts](https://github.com/bborbe/tts) supersedes it; the Claude Code plugin stays here for now.
 - fix: `/tts-mcp:restart` and the voice playbook name the launchd job of the new server, `com.github.bborbe.tts`. The old label would have started the retired server next to it.
